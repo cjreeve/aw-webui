@@ -132,8 +132,20 @@ div
     ) {{ $t('activity.multideviceNote') }}
     ul.list-group.list-group-horizontal-md(v-if="periodLength != 'day'")
       li.list-group-item.pl-0.pr-3.py-0.border-0
-        b.mr-1 {{ $t('activity.queryRange') }}
+        b.mr-1 {{ periodLength === 'week' ? 'Week dates' : $t('activity.queryRange') }}
         span {{ periodReadableRange }}
+
+  work-hours(
+    v-if="showWorkHours"
+    :key="host"
+    :host="host"
+    :afk-bucket="bucketsStore.bucketsAFK(host)[0]"
+    :period-start="timeperiod.start"
+    :day-count="periodLength === 'day' ? 1 : 7"
+    :refresh-generation="refreshGeneration"
+    :navigation-periods="workHoursNavigationPeriods"
+    @report="workHoursReport = $event"
+  )
 
   b-alert(v-if="invalidRange" variant="warning" show) {{ periodLength === 'interval' ? $t('activity.invalidInterval') : $t('activity.invalidRange') }}
   b-alert.py-1(v-if="intervalIssue" variant="warning" show data-testid="interval-issue")
@@ -166,7 +178,7 @@ div
           variant="outline-dark"
           size="sm"
         ) {{ opt.text }}
-        // If an extended period is active (week/month/year), surface it as
+        // If an extended period is active, surface it as
         // an extra pressed pill so the user sees what's selected — the kebab
         // alone wouldn't communicate that. Click toggles it back off (back
         // to "day") so it's not stuck.
@@ -303,7 +315,7 @@ div
     span(:title="$t('activity.allTimeSlowHint')") 🐌 {{ $t('activity.allTimeSlowHint') }}
   // Neighbouring periods of a custom range aren't meaningful, and 31 of
   // them can span decades of AFK data for long ranges.
-  aw-periodusage(v-else-if="periodLength !== 'range' && periodLength !== 'interval'", :periodusage_arr="periodusage", @update="setUsagePeriod")
+  aw-periodusage(v-else-if="periodLength !== 'range' && periodLength !== 'interval'", :periodusage_arr="periodusage", :work-hours="currentWorkHoursReport && currentWorkHoursReport.navigation", @update="setUsagePeriod")
 
   aw-watcher-liveness-banner(v-if="host" :host="host")
   aw-uncategorized-notification(:periodLength="periodLength")
@@ -335,7 +347,10 @@ div
         b-form-input(v-model="new_view.name" :disabled="viewSavePending")
 
   div
-    router-view
+    router-view(
+      :work-hours-daily="periodLength === 'week' && currentWorkHoursReport ? currentWorkHoursReport.daily : null"
+      :show-work-hours-chart="periodLength === 'week' && showWorkHours"
+    )
 
     aw-devonly
       b-btn(id="load-demo", @click="load_demo")
@@ -530,6 +545,7 @@ import {
   MAX_INTERVAL_MS,
   formatInstant,
   periodStartDate,
+  timeperiodsAroundTimeperiod,
   shiftDateRange,
 } from '~/util/timeperiod';
 import _ from 'lodash';
@@ -580,11 +596,14 @@ import {
   activityDiagnostic as diagnoseActivity,
 } from '~/util/activityDiagnostics';
 
+const PRIMARY_PERIODS = ['day', 'week'];
+
 export default {
   name: 'Activity',
   components: {
     'input-date': InputDate,
     'aw-uncategorized-notification': () => import('~/components/UncategorizedNotification.vue'),
+    'work-hours': () => import('./WorkHours.vue'),
     'aw-watcher-liveness-banner': () => import('~/components/WatcherLivenessBanner.vue'),
   },
   props: {
@@ -605,6 +624,7 @@ export default {
   data: function () {
     return {
       activityStore: useActivityStore(),
+      workHoursReport: null,
       categoryStore: useCategoryStore(),
       viewsStore: useViewsStore(),
       settingsStore: useSettingsStore(),
@@ -682,8 +702,8 @@ export default {
         week: this.$t('activity.periodWeek').toString(),
         month: this.$t('activity.periodMonth').toString(),
         year: this.$t('activity.periodYear').toString(),
-        last7d: this.$t('activity.periodLast7d').toString(),
-        last30d: this.$t('activity.periodLast30d').toString(),
+        last7d: this.$t('activity.periodLast7dTitle').toString(),
+        last30d: this.$t('activity.periodLast30dTitle').toString(),
         range: this.$t('activity.periodCustomRange').toString(),
         interval: this.$t('activity.periodExactInterval').toString(),
         all: this.$t('activity.periodAllTime').toString() + ' 🐌',
@@ -709,13 +729,13 @@ export default {
       return Object.entries(this.periodLengths).map(([value, text]) => ({ value, text }));
     },
     primaryPeriods: function () {
-      return this.periodLengthsButtons.filter(p => ['day', 'last7d', 'last30d'].includes(p.value));
+      return this.periodLengthsButtons.filter(p => PRIMARY_PERIODS.includes(p.value));
     },
     extendedPeriods: function () {
-      return this.periodLengthsButtons.filter(p => !['day', 'last7d', 'last30d'].includes(p.value));
+      return this.periodLengthsButtons.filter(p => !PRIMARY_PERIODS.includes(p.value));
     },
     isPrimaryPeriod: function () {
-      return ['day', 'last7d', 'last30d'].includes(this.periodLength);
+      return PRIMARY_PERIODS.includes(this.periodLength);
     },
     extendedPeriodLabel: function () {
       const opt = this.extendedPeriods.find(p => p.value === this.periodLength);
@@ -891,6 +911,25 @@ export default {
     link_prefix: function () {
       return `/activity/${this.hostParam}/${this.periodLength}`;
     },
+    showWorkHours(): boolean {
+      return (
+        ['day', 'week'].includes(this.periodLength) &&
+        !this.isMultidevice &&
+        Boolean(this.timeperiod) &&
+        this.bucketsStore.bucketsAFK(this.host).length > 0
+      );
+    },
+    workHoursNavigationPeriods(): TimePeriod[] {
+      return this.showWorkHours ? timeperiodsAroundTimeperiod(this.timeperiod) : [];
+    },
+    currentWorkHoursReport() {
+      const report = this.workHoursReport;
+      return this.showWorkHours &&
+        report?.start === this.timeperiod.start &&
+        report.dayCount === (this.periodLength === 'week' ? 7 : 1)
+        ? report
+        : null;
+    },
     periodusage: function () {
       // Neighbouring periods of an exact interval would be ±15 sub-day slices
       if (!this.timeperiod || this.periodLength === 'interval') return [];
@@ -972,7 +1011,9 @@ export default {
       }
 
       const startOfPeriod = periodStart.format(dateFormatString);
-      const endOfPeriod = periodStart.add(...periodLength).format(dateFormatString);
+      const periodEnd = periodStart.add(...periodLength);
+      if (this.periodLength === 'week') periodEnd.subtract(1, 'day');
+      const endOfPeriod = periodEnd.format(dateFormatString);
       return `${startOfPeriod}—${endOfPeriod}`;
     },
   },
@@ -1230,8 +1271,13 @@ export default {
       // user gets thrown across the calendar — e.g. year(2026) → month →
       // week lands on 2025-12-29 because startOf("week") of Jan 1 walks
       // back into the previous year.
-      let anchorDate = momentJsDate;
       const today = moment(get_today_with_offset(this.settingsStore.startOfDay));
+      let anchorDate =
+        periodLength === 'week' &&
+        this.periodLength !== 'week' &&
+        momentJsDate.isAfter(today, 'day')
+          ? today
+          : momentJsDate;
       if (this.periodIsBrowseable) {
         const sourceStart = moment(
           periodStartDate(momentJsDate.format('YYYY-MM-DD'), this.periodLength)

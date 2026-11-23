@@ -26,19 +26,25 @@ export default {
       type: Array,
       default: () => [],
     },
+    workHours: { type: Array, default: null },
   },
   watch: {
-    periodusage_arr: function () {
-      periodusage.update(this.$el, this.periodusage_arr, this.onPeriodClicked, this.chartLabels());
-    },
+    periodusage_arr: 'updateChart',
+    workHours: 'updateChart',
   },
   mounted: function () {
     periodusage.create(this.$el);
-    periodusage.update(this.$el, this.periodusage_arr, this.onPeriodClicked, this.chartLabels());
+    this.updateChart();
   },
   methods: {
-    chartLabels() {
-      return { noData: this.$t('visualizations.noData'), today: this.$t('common.today') };
+    updateChart() {
+      periodusage.update(
+        this.$el,
+        this.periodusage_arr,
+        this.onPeriodClicked,
+        { noData: this.$t('visualizations.noData'), today: this.$t('common.today') },
+        this.workHours
+      );
     },
     onPeriodClicked: function (period) {
       this.$emit('update', period);

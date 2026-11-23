@@ -1,5 +1,5 @@
 <template lang="pug">
-div(v-if="datasets && datasets.length > 0")
+div(v-if="datasets && datasets.length > 0" :role="workHours ? 'img' : null" :aria-label="workHours ? workHoursDescription : null")
   // Height set here to avoid elements jumping when loading Activity view
   bar(:chart-data="chartData" :chart-options="chartOptions" :height="height")
 div.small(v-else-if="datasets === null", style="font-size: 16pt; color: #aaa;")
@@ -16,6 +16,7 @@ import { Bar } from 'vue-chartjs/legacy';
 import {
   format_date_short,
   format_weekday_short,
+  formatWorkDuration,
   get_hour_offset,
   get_short_month_labels,
 } from '~/util/time';
@@ -73,6 +74,7 @@ export default {
       type: Boolean,
       default: false,
     },
+    workHours: { type: Boolean, default: false },
     height: {
       type: Number,
       default: 330,
@@ -158,6 +160,14 @@ export default {
         },
       };
     },
+    workHoursDescription(): string {
+      return this.labels
+        .map((label, index) => {
+          const seconds = Math.round(this.datasets[0].data[index] * 3600);
+          return label + ' ' + formatWorkDuration(seconds);
+        })
+        .join(', ');
+    },
     chartOptions(): ChartOptions {
       const [count, resolution] = this.timeperiod_length;
       // Hourly buckets: a single day, or an exact interval of at most one day
@@ -172,8 +182,9 @@ export default {
             mode: 'point',
             intersect: false,
             callbacks: {
-              label: function (context) {
+              label: context => {
                 const value = context.parsed.y;
+                if (this.workHours) return formatWorkDuration(Math.round(value * 3600));
                 let hours = Math.floor(value);
                 let minutes = Math.round((value - hours) * 60);
                 if (minutes == 60) {

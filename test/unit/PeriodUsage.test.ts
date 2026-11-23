@@ -115,6 +115,23 @@ test.each(['last7d', 'last30d'])('%s route retains the supplied anchor', periodL
   });
 });
 
+test.each([
+  ['2026-11-26', '2026-11-16'],
+  ['2026-11-15', '2026-11-09'],
+])('opening Week from a rolling view anchored on %s selects %s', (anchor, monday) => {
+  jest.setSystemTime(new Date('2026-11-22T12:00:00'));
+  const vm = {
+    periodLength: 'last7d',
+    periodIsBrowseable: false,
+    settingsStore: { startOfDay: '04:00' },
+    pushPeriod: jest.fn(),
+  };
+
+  Activity.methods.setDate.call(vm, anchor, 'week');
+
+  expect(vm.pushPeriod).toHaveBeenCalledWith('week', monday);
+});
+
 // Direct renderer checks for the degenerate inputs that produced invalid SVG:
 // padding of 100/(count-1) was Infinity for a single bar, and a zero maximum
 // made every height NaN.
