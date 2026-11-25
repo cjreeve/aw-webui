@@ -73,7 +73,9 @@ function update(
   _.each(usage_arr, ({ period }, i: number) => {
     const usage_time = usage_times[i];
     const workPeriod = workHours?.[i];
-    const height = 85 * (usage_time / longest_usage);
+    const scaledHeight = 85 * (usage_time / longest_usage);
+    // The bottom edge is at 101%, so a very short session would otherwise be clipped.
+    const height = usage_time > 0 ? Math.max(8, scaledHeight) : 0;
     const [start, end] = timeperiodToStr(period)
       .split('/')
       .map(value => moment(value));

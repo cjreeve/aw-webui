@@ -178,6 +178,28 @@ describe('renderer geometry', () => {
     expectFinite(el);
   });
 
+  test('keeps a short positive work-hours bar visible without inflating its tooltip', () => {
+    const el = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    const days = ['2026-09-08', '2026-09-09', '2026-09-10'];
+    periodusage.update(
+      el,
+      days.map(date => entry(period(`${date}T04:00:00`))),
+      jest.fn(),
+      undefined,
+      [
+        { seconds: 8 * 3600, manual: false },
+        { seconds: 14, manual: true },
+        { seconds: 0, manual: false },
+      ]
+    );
+
+    const shortBar = el.querySelector('rect[date="2026-09-09"]');
+    const zeroBar = el.querySelector('rect[date="2026-09-10"]');
+    expect(parseFloat(shortBar.getAttribute('y'))).toBeLessThan(97);
+    expect(shortBar.querySelector('title').textContent).toContain('0:00:14');
+    expect(parseFloat(zeroBar.getAttribute('y'))).toBeGreaterThanOrEqual(100);
+  });
+
   test('a single all-zero bar produces finite geometry', () => {
     const el = render([active(period('2026-09-10T04:00:00'), 0)]);
     expect(el.querySelectorAll('rect')).toHaveLength(1);
