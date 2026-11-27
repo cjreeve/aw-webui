@@ -6,7 +6,7 @@ import { promisify } from 'node:util';
 
 const run = promisify(execFile);
 const eventPattern =
-  /^(\d{4}-\d\d-\d\d) (\d\d:\d\d:\d\d) ([+-]\d{4})\s+(Sleep|Wake)\s+(Entering Sleep state|Wake from)\b/gm;
+  /^(\d{4}-\d\d-\d\d) (\d\d:\d\d:\d\d) ([+-]\d{4})\s+(Sleep|Wake)\s+(Entering Sleep state|(?:DarkWake to Full)?Wake from)\b/gm;
 
 export function readPowerEvents(log) {
   return Array.from(log.matchAll(eventPattern), ([, date, time, zone, kind]) => ({
