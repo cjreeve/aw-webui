@@ -11,6 +11,13 @@ function normalize_date(dateParam: Date) {
   return new Date(dateParam.getTime());
 }
 
+export function formatWorkDuration(seconds: number): string {
+  const hours = Math.floor(seconds / 3600);
+  const minutes = String(Math.floor((seconds % 3600) / 60)).padStart(2, '0');
+  const remainder = String(seconds % 60).padStart(2, '0');
+  return `${hours}:${minutes}:${remainder}`;
+}
+
 export function seconds_to_duration(seconds: number) {
   // Returns a human-readable duration string
   const hrs = Math.floor(seconds / 60 / 60);

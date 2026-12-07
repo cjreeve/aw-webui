@@ -721,7 +721,7 @@ export function editorActivityQuery(editorbuckets: string[], limit = default_lim
 // Returns a query that yields a single event with the duration set to
 // the sum of all non-afk time in the queried period
 // AFK-only fallback for hosts without window/browser activity.
-export function activityQuery(afkbuckets: string[]): string[] {
+export function activityQuery(afkbuckets: string[], mergeByStatus = true): string[] {
   let q = ['not_afk = [];'];
   for (const afkbucket of afkbuckets) {
     q = q.concat([
@@ -730,7 +730,8 @@ export function activityQuery(afkbuckets: string[]): string[] {
       `not_afk = union_no_overlap(not_afk, not_afk_curr);`,
     ]);
   }
-  q = q.concat(['not_afk = merge_events_by_keys(not_afk, ["status"]);', 'RETURN = not_afk;']);
+  if (mergeByStatus) q.push('not_afk = merge_events_by_keys(not_afk, ["status"]);');
+  q.push('RETURN = not_afk;');
   return q;
 }
 

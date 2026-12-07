@@ -84,7 +84,9 @@ div(v-if="editable || !activityStore.buckets.loaded || has_prerequisites || !set
     div(v-if="type == 'category_sunburst'")
       aw-sunburst-categories(:data="top_categories_hierarchy", style="height: 20em")
     div(v-if="type == 'timeline_barchart'")
-      aw-timeline-barchart(:datasets="datasets", :timeperiod_start="activityStore.query_options.timeperiod.start", :timeperiod_length="activityStore.query_options.timeperiod.length", :clamp_hourly="true", style="height: 100")
+      p.small.text-muted.mb-2(v-if="showWorkHoursChart && workHoursDaily && workHoursDaily.some(day => day.manual)")
+        | Purple bars show manually set work hours.
+      aw-timeline-barchart(:datasets="datasets", :timeperiod_start="activityStore.query_options.timeperiod.start", :timeperiod_length="activityStore.query_options.timeperiod.length", :clamp_hourly="true", :work-hours="showWorkHoursChart", style="height: 100")
     div(v-if="type == 'sunburst_clock' && isSingleDay")
       aw-sunburst-clock(:date="activityStore.query_options.timeperiod.start", :afkBucketId="activityStore.buckets.afk[0]", :windowBucketId="activityStore.buckets.window[0]")
     div(v-if="type == 'custom_vis'")
@@ -155,6 +157,8 @@ export default {
     type: String,
     props: Object,
     viewId: { type: String, default: '' },
+    workHoursDaily: { type: Array, default: null },
+    showWorkHoursChart: { type: Boolean, default: false },
     editable: { type: Boolean, default: true },
     disabled: { type: Boolean, default: false },
   },
@@ -258,7 +262,9 @@ export default {
           available: this.activityStore.category.available,
         },
         timeline_barchart: {
-          title: this.$t('visualizations.timelineBarchart'),
+          title: this.showWorkHoursChart
+            ? 'Work hours by day'
+            : this.$t('visualizations.timelineBarchart'),
           available: true,
         },
         sunburst_clock: {
@@ -318,6 +324,16 @@ export default {
       }
     },
     datasets: function () {
+      if (this.showWorkHoursChart) {
+        if (!this.workHoursDaily) return [];
+        return [
+          {
+            label: 'Work hours',
+            data: this.workHoursDaily.map(day => day.seconds / 3600),
+            backgroundColor: this.workHoursDaily.map(day => (day.manual ? '#9b6bc3' : '#5679bb')),
+          },
+        ];
+      }
       // Return empty array if not loaded
       if (!this.activityStore.category.by_period) return [];
 

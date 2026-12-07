@@ -2,7 +2,7 @@ import * as d3 from 'd3';
 import _ from 'lodash';
 import moment from 'moment';
 
-import { seconds_to_duration } from '../util/time.ts';
+import { formatWorkDuration, seconds_to_duration } from '../util/time.ts';
 import { TimePeriod, timeperiodToStr } from '../util/timeperiod';
 import { IEvent } from '../util/interfaces';
 
@@ -35,7 +35,8 @@ function update(
   svg_elem: SVGElement,
   usage_arr: { period: TimePeriod; events: IEvent[] }[],
   onPeriodClicked: (period: TimePeriod) => void,
-  labels: { noData: string; today: string } = { noData: 'No data', today: 'Today' }
+  labels: { noData: string; today: string } = { noData: 'No data', today: 'Today' },
+  workHours: { seconds: number; manual: boolean }[] | null = null
 ) {
   const dateformat = 'YYYY-MM-DD';
 
@@ -54,7 +55,9 @@ function update(
     );
   }
 
-  const usage_times = usage_arr.map(({ events }) => get_usage_time(events));
+  const usage_times = usage_arr.map(
+    ({ events }, i) => workHours?.[i]?.seconds ?? get_usage_time(events)
+  );
   let longest_usage = Math.max.apply(null, usage_times);
   // Avoid division by zero
   if (longest_usage <= 0) {
@@ -67,9 +70,12 @@ function update(
 
   const now = moment();
   let todayLabelX: number | null = null;
-  _.each(usage_arr, ({ period, events }, i: number) => {
-    const usage_time = get_usage_time(events);
-    const height = 85 * (usage_time / longest_usage);
+  _.each(usage_arr, ({ period }, i: number) => {
+    const usage_time = usage_times[i];
+    const workPeriod = workHours?.[i];
+    const scaledHeight = 85 * (usage_time / longest_usage);
+    // The bottom edge is at 101%, so a very short session would otherwise be clipped.
+    const height = usage_time > 0 ? Math.max(8, scaledHeight) : 0;
     const [start, end] = timeperiodToStr(period)
       .split('/')
       .map(value => moment(value));
@@ -127,7 +133,15 @@ function update(
     // applies the active filters (see #722), so bars can be slightly higher.
     rect
       .append('title')
-      .text(label + '\n' + seconds_to_duration(usage_time) + '\n(device active time)');
+      .text(
+        workPeriod
+          ? label +
+              '\n' +
+              formatWorkDuration(usage_time) +
+              '\n' +
+              (workPeriod.manual ? '(work hours · includes manual time)' : '(work hours)')
+          : label + '\n' + seconds_to_duration(usage_time) + '\n(device active time)'
+      );
   });
 
   // Drawn after every bar so no bar is painted over it.

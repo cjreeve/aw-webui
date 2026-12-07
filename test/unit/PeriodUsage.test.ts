@@ -115,6 +115,23 @@ test.each(['last7d', 'last30d'])('%s route retains the supplied anchor', periodL
   });
 });
 
+test.each([
+  ['2026-11-26', '2026-11-16'],
+  ['2026-11-15', '2026-11-09'],
+])('opening Week from a rolling view anchored on %s selects %s', (anchor, monday) => {
+  jest.setSystemTime(new Date('2026-11-22T12:00:00'));
+  const vm = {
+    periodLength: 'last7d',
+    periodIsBrowseable: false,
+    settingsStore: { startOfDay: '04:00' },
+    pushPeriod: jest.fn(),
+  };
+
+  Activity.methods.setDate.call(vm, anchor, 'week');
+
+  expect(vm.pushPeriod).toHaveBeenCalledWith('week', monday);
+});
+
 // Direct renderer checks for the degenerate inputs that produced invalid SVG:
 // padding of 100/(count-1) was Infinity for a single bar, and a zero maximum
 // made every height NaN.
@@ -159,6 +176,28 @@ describe('renderer geometry', () => {
     ]);
     expect(el.querySelectorAll('rect')).toHaveLength(3);
     expectFinite(el);
+  });
+
+  test('keeps a short positive work-hours bar visible without inflating its tooltip', () => {
+    const el = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    const days = ['2026-09-08', '2026-09-09', '2026-09-10'];
+    periodusage.update(
+      el,
+      days.map(date => entry(period(`${date}T04:00:00`))),
+      jest.fn(),
+      undefined,
+      [
+        { seconds: 8 * 3600, manual: false },
+        { seconds: 14, manual: true },
+        { seconds: 0, manual: false },
+      ]
+    );
+
+    const shortBar = el.querySelector('rect[date="2026-09-09"]');
+    const zeroBar = el.querySelector('rect[date="2026-09-10"]');
+    expect(parseFloat(shortBar.getAttribute('y'))).toBeLessThan(97);
+    expect(shortBar.querySelector('title').textContent).toContain('0:00:14');
+    expect(parseFloat(zeroBar.getAttribute('y'))).toBeGreaterThanOrEqual(100);
   });
 
   test('a single all-zero bar produces finite geometry', () => {

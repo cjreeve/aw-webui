@@ -15,7 +15,7 @@ div(v-else-if="view || editing")
     //- Keep each draft element's identity across reorder/removal. Replacing a
       layout or discarding it rebuilds charts from the restored selections.
     div.col-md-6.col-lg-4.p-3(v-for="el in elements", :key="view.id + '-' + layoutRevision + '-' + elementKey(el)", :class="{'col-md-12': isVisLarge(el), 'col-lg-12': isVisLarge(el), 'summary-timeline': el.type === 'timeline_barchart'}")
-      aw-selectable-vis(:id="view.elements.indexOf(el)" :type="el.type" :props="el.props" :view-id="view.id" @onTypeChange="onTypeChange" @onRemove="onRemove" :editable="editing && !saving" :disabled="saving")
+      aw-selectable-vis(:id="view.elements.indexOf(el)" :type="el.type" :props="el.props" :view-id="view.id" :work-hours-daily="workHoursDaily" :show-work-hours-chart="showWorkHoursChart" @onTypeChange="onTypeChange" @onRemove="onRemove" :editable="editing && !saving" :disabled="saving")
 
     div.col-md-6.col-lg-4.p-3(v-if="editing")
       b-button(@click="addVisualization" :disabled="saving" variant="outline-dark" block size="lg")
@@ -95,6 +95,8 @@ export default {
   },
   props: {
     view_id: { type: String, default: 'default' },
+    workHoursDaily: { type: Array, default: null },
+    showWorkHoursChart: { type: Boolean, default: false },
   },
   data() {
     return {
